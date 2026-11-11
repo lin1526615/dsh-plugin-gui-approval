@@ -1,0 +1,5 @@
+# One row for the bundle: the Host half registers the GUI-operation approval
+# tool; the Client half presents its fixed approval card in the composer seat.
+- insert:
+    - id: gui-approval
+      name: '@local/gui-approval'
