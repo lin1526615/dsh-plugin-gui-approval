@@ -1,9 +1,9 @@
 {
   "name": "@local/gui-approval",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Ask the user to perform a GUI operation, with a fixed card for reporting it complete or rejecting it.",
+  "description": "Ask the user to perform a GUI operation, with a fixed card for reporting it complete, failed (with a reason), or rejected.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -27,8 +27,7 @@
       "inject": [
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-user-questions",
-        "@deepseek-ai/dsh-client-ui-approval"
+        "@deepseek-ai/dsh-client-ui-user-questions"
       ]
     }
   }

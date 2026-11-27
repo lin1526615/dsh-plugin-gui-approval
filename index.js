@@ -3,11 +3,9 @@
  *
  * Registers one model-facing tool, `request_gui_operation`. The tool asks the
  * human to perform exactly one concrete GUI action and blocks until the human
- * either marks it complete or rejects it. The AI does not perform the operation
- * itself; it receives the human's decision and continues from there.
- *
- * The presentation intent is the shipped `approval` intent, so the Web client
- * can reuse the shared approval card.
+ * reports it complete, reports that it failed (optionally with a reason), or
+ * rejects it. The AI does not perform the operation itself; it receives the
+ * human's decision and continues from there.
  */
 
 export const name = 'gui-approval'
@@ -20,11 +18,14 @@ const TOOL_NAME = 'request_gui_operation'
 const QUESTION_ID = 'gui-approval'
 /** Option label meaning the human finished the requested operation. */
 const COMPLETE_LABEL = '完成操作'
+/** Option label meaning the human tried but the operation did not succeed. */
+const FAIL_LABEL = '操作失败'
 /** Option label meaning the human will not perform it. */
 const REJECT_LABEL = '拒绝执行'
 const MAX_OPERATION_CHARS = 2_000
 const MAX_TARGET_CHARS = 200
 const MAX_DETAIL_CHARS = 4_000
+const MAX_REASON_CHARS = 2_000
 
 /** Normalize one optional string argument. */
 function optionalText(value) {
@@ -36,31 +37,7 @@ function clamp(text, max) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-/** Build both locale variants of the card copy. */
-function displayFor(operation, target, details) {
-  const zhLines = [`目标：${target}`, `操作：${operation}`]
-  const enLines = [`Target: ${target}`, `Operation: ${operation}`]
-  if (details.length > 0) {
-    zhLines.push(`说明：${details}`)
-    enLines.push(`Details: ${details}`)
-  }
-  return {
-    question: {
-      en: 'Please perform this GUI operation',
-      zh: '请完成这次 GUI 操作',
-    },
-    detail: {
-      en: enLines.join('\n'),
-      zh: zhLines.join('\n'),
-    },
-    approve: {
-      en: 'Mark as complete',
-      zh: COMPLETE_LABEL,
-    },
-  }
-}
-
-/** Build the single fixed-approval question for one requested operation. */
+/** Build the single fixed question for one requested operation. */
 function questionFor(args) {
   const operation = clamp(optionalText(args.operation), MAX_OPERATION_CHARS)
   const target = clamp(optionalText(args.target) || 'GUI', MAX_TARGET_CHARS)
@@ -72,30 +49,35 @@ function questionFor(args) {
     detail: fallbackDetail,
     options: [
       { label: COMPLETE_LABEL, description: '我已按上述要求完成操作' },
+      { label: FAIL_LABEL, description: '我尝试了，但操作没有成功（可填写失败原因）' },
       { label: REJECT_LABEL, description: '我不执行这次操作' },
     ],
-    intent: {
-      kind: 'approval',
-      approve: COMPLETE_LABEL,
-      reject: REJECT_LABEL,
-      subject: { name: target },
-      display: displayFor(operation, target, details),
-    },
   }
 }
 
-/** Read the chosen label out of an answer batch. */
-function chosenLabel(answer) {
+/** Read the selected labels and free-text answer out of an answer batch. */
+function chosenAnswer(answer) {
   const item = Array.isArray(answer?.answers)
     ? answer.answers.find((entry) => entry !== null && typeof entry === 'object' && entry.id === QUESTION_ID)
     : undefined
-  if (item === undefined || !Array.isArray(item.selected) || item.selected.length !== 1) return undefined
-  return item.selected[0]
+  if (item === undefined || item === null || typeof item !== 'object') return undefined
+  return {
+    selected: Array.isArray(item.selected)
+      ? item.selected.filter((label) => typeof label === 'string')
+      : [],
+    custom: clamp(typeof item.custom === 'string' ? item.custom.trim() : '', MAX_REASON_CHARS),
+  }
 }
 
 /** Build the model-facing outcome. */
-function outcome(status, operation, target, message) {
-  return { status, operation, target, message }
+function outcome(status, operation, target, message, reason) {
+  return {
+    status,
+    operation,
+    target,
+    ...(reason === undefined ? {} : { reason }),
+    message,
+  }
 }
 
 /** Install the tool on the Host context. */
@@ -104,10 +86,14 @@ export function apply(ctx) {
     name: TOOL_NAME,
     description:
       'Ask the user to perform one concrete GUI operation. ' +
-      'The call blocks until the user clicks "完成操作" to confirm the user finished it, or "拒绝执行" to refuse. ' +
+      'The call blocks until the user clicks "完成操作" to confirm the user finished it, ' +
+      '"操作失败" to report that the attempt did not succeed (with an optional reason in `reason`), ' +
+      'or "拒绝执行" to refuse. ' +
       'Use it when the human, not you, must act in a visible browser or application UI—for example, click a button, type into a field, submit a form, or approve a dialog. ' +
       'Describe the exact action and target. Do not perform the operation yourself. ' +
-      'After "完成操作", continue from the user\'s confirmation without repeating the action. After "拒绝执行", stop and do not retry the same operation unless the user explicitly asks again.',
+      'After "完成操作", continue from the user\'s confirmation without repeating the action. ' +
+      'After "操作失败", read the failure `reason` and adapt the instruction or diagnose the problem; do not repeat the same operation verbatim unless the user asks. ' +
+      'After "拒绝执行", stop and do not retry the same operation unless the user explicitly asks again.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -134,8 +120,8 @@ export function apply(ctx) {
         properties: {
           status: {
             type: 'string',
-            enum: ['completed', 'rejected'],
-            description: 'Whether the user reported the operation complete or refused it.',
+            enum: ['completed', 'failed', 'rejected'],
+            description: 'Whether the user reported the operation complete, reported that it failed, or refused it.',
           },
           operation: {
             type: 'string',
@@ -144,6 +130,10 @@ export function apply(ctx) {
           target: {
             type: 'string',
             description: 'The target text that was requested.',
+          },
+          reason: {
+            type: 'string',
+            description: 'When status is "failed", the failure reason the user entered; absent when the user gave none.',
           },
           message: {
             type: 'string',
@@ -171,7 +161,7 @@ export function apply(ctx) {
 
       let answer
       try {
-        // The approval intent is blocking by contract: it must not carry `wait`.
+        // A blocking request must not carry `wait`.
         answer = await ctx.userQuestions.ask(request)
       } catch (error) {
         if (error !== null && typeof error === 'object' && error.code === 'ASK_CANCELLED') {
@@ -180,13 +170,23 @@ export function apply(ctx) {
         throw error
       }
 
-      if (chosenLabel(answer) === COMPLETE_LABEL) {
+      const chosen = chosenAnswer(answer)
+      const selected = chosen?.selected ?? []
+      const reason = chosen?.custom ?? ''
+
+      if (selected.includes(COMPLETE_LABEL)) {
         return outcome(
           'completed',
           operation,
           target,
           '用户已确认完成该 GUI 操作。可以继续下一步；不要重复执行该操作。',
         )
+      }
+      if (selected.includes(FAIL_LABEL) || (selected.length === 0 && reason.length > 0)) {
+        const message = reason.length > 0
+          ? `用户尝试执行该 GUI 操作，但报告失败。失败原因：${reason}\n请根据失败原因调整操作说明或排查问题，不要直接重复同一操作；如仍需要，先征得用户同意。`
+          : '用户尝试执行该 GUI 操作，但报告失败，且没有填写失败原因。请先询问用户具体情况，再决定下一步；不要直接重复同一操作。'
+        return outcome('failed', operation, target, message, reason.length > 0 ? reason : undefined)
       }
       return outcome(
         'rejected',

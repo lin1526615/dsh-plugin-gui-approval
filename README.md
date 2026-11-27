@@ -1,8 +1,9 @@
 # GUI operation request
 
 A DSH Web bundle that lets the AI ask the human to perform one concrete GUI
-action. The human sees a card and either **完成操作** after doing it, or
-**拒绝执行** to refuse.
+action. The human sees a card and either **完成操作** after doing it, reports
+**操作失败** (optionally typing the failure reason), or clicks **拒绝执行** to
+refuse.
 
 This is a request for the **user** to operate the GUI. The AI does not perform
 the operation itself.
@@ -11,10 +12,12 @@ the operation itself.
 
 - The model-facing tool **`request_gui_operation`** with three arguments:
   `operation` (required), `target`, and optional `details`.
-- A blocking request in the Web composer, rendered through the shared
-  `conversation.approval.card` factory as a fixed approval card.
-- A model-facing result with `status: "completed"` or `status: "rejected"` plus
-  a short instruction for what to do next.
+- A blocking request in the Web composer. This bundle renders its own card so
+  the failure flow can offer a free-text reason; it no longer delegates to the
+  shared approval card, because the `approval` intent only admits allow/reject.
+- A model-facing result with `status: "completed"`, `"failed"`, or `"rejected"`,
+  plus `reason` when the user reported a failure with a reason, and a short
+  instruction for what to do next.
 
 The tool never touches the GUI. It only asks the human and waits for their
 decision; after completion the AI continues from the human's confirmation.
@@ -23,12 +26,15 @@ decision; after completion the AI continues from the human's confirmation.
 
 1. The AI needs a GUI action that the human should perform.
 2. It calls `request_gui_operation` with the exact operation and target.
-3. The Host asks `ctx.userQuestions` with a blocking `approval` intent.
-4. The Web client elects its higher-priority composer presentation, which reuses
-   the shared approval card.
+3. The Host asks `ctx.userQuestions` with a plain, blocking question carrying
+   three fixed answers: `完成操作`, `操作失败`, `拒绝执行`.
+4. The Web client elects its composer presentation and renders the card.
 5. The human performs the action and clicks **完成操作**; the tool returns
    `completed`, and the AI continues without repeating the action.
-6. Or the human clicks **拒绝执行** (or closes the card); the tool returns
+6. Or the human clicks **操作失败**, types the failure reason, and submits. The
+   reason travels back as the answer's free-text `custom` field and the tool
+   returns `failed` with `reason`, so the AI can adjust or diagnose.
+7. Or the human clicks **拒绝执行** (or closes the card); the tool returns
    `rejected` and the AI must not perform or retry the action by itself.
 
 ## Example call
@@ -38,6 +44,18 @@ decision; after completion the AI continues from the human's confirmation.
   "operation": "在搜索框中输入 DSH 并按下 Enter",
   "target": "浏览器搜索页",
   "details": "请使用当前打开的页面，不要新建标签页"
+}
+```
+
+## Example results
+
+```json
+{
+  "status": "failed",
+  "operation": "点击页面右上角的 Save 按钮",
+  "target": "编辑器窗口",
+  "reason": "Save 按钮是灰色的，看起来没有可保存的改动",
+  "message": "用户尝试执行该 GUI 操作，但报告失败。失败原因：Save 按钮是灰色的……"
 }
 ```
 
@@ -51,8 +69,8 @@ Changes affect every Session in the profile.
 
 | File | Role |
 |---|---|
-| `index.js` | Host half: registers `request_gui_operation` and asks the human to act. |
-| `client.js` | Client half: selects the fixed question and renders the shared approval card. |
+| `index.js` | Host half: registers `request_gui_operation`, asks the human, and maps the answer to `completed` / `failed` / `rejected`. |
+| `client.js` | Client half: selects the fixed question and renders the three-outcome card with the failure-reason input. |
 | `cordis.patch.yml` | Loader row for the bundle. |
 | `locale/en.json`, `locale/zh.json` | Plugin Manager title and description. |
 | `icon.svg` | Inventory artwork. |
@@ -65,5 +83,9 @@ Changes affect every Session in the profile.
   desktop; it only asks the human to act.
 - Without an available human answerer, the question service fails closed and the
   tool reports that failure instead of silently proceeding.
-- The fixed approval card's reject button uses the shared approval UI's localized
-  **拒绝** wording; the answer value is still the tool's `拒绝执行` option.
+- The failure reason is free text supplied by the user and is returned verbatim
+  (trimmed and length-capped) to the model; it is not verified or interpreted as
+  an error code.
+- If this bundle's Client half is not loaded, the generic question UI still shows
+  the three options and a custom-answer field; a bare custom answer is treated
+  as a failure without a selected option.

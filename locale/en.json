@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "GUI operation request",
-    "description": "Ask the user to perform one GUI action, such as clicking, typing, or submitting, then mark it complete or reject it."
+    "description": "Ask the user to perform one GUI action, such as clicking, typing, or submitting, then mark it complete, report a failure with a reason, or reject it."
   }
 }
