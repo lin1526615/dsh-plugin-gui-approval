@@ -2,6 +2,8 @@
 
 [English](README.md) | 中文
 
+仓库地址：[github.com/lin1526615/dsh-plugin-gui-approval](https://github.com/lin1526615/dsh-plugin-gui-approval)
+
 一个 DSH Web 插件包：让 AI 请用户执行一次具体的 GUI 操作。用户看到卡片后，可以在完成后点击 **完成操作**，也可以点击 **操作失败**（可选填失败原因），或点击 **拒绝执行** 拒绝。
 
 这是请**用户**操作 GUI，AI 不会自己执行该操作。
@@ -60,7 +62,13 @@
 
 ## 安装
 
-用 `plugin_manager` 的 `install_bundle` 从此目录安装。Host 半会立即加载；需要刷新一次 Web 页面以加载 Client 半。改动影响该 profile 下的所有 Session。
+先克隆仓库：
+
+```bash
+git clone https://github.com/lin1526615/dsh-plugin-gui-approval.git
+```
+
+然后用 `plugin_manager` 的 `install_bundle` 指向检出的目录。Host 半会立即加载；需要刷新一次 Web 页面以加载 Client 半。改动影响该 profile 下的所有 Session。
 
 ## 文件
 

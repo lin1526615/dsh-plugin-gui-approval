@@ -2,6 +2,8 @@
 
 English | [中文](README.zh.md)
 
+Repository: [github.com/lin1526615/dsh-plugin-gui-approval](https://github.com/lin1526615/dsh-plugin-gui-approval)
+
 A DSH Web bundle that lets the AI ask the human to perform one concrete GUI
 action. The human sees a card and either **完成操作** after doing it, reports
 **操作失败** (optionally typing the failure reason), or clicks **拒绝执行** to
@@ -80,8 +82,14 @@ that failed, and prevents a bundled instruction from hiding an unexpected action
 
 ## Install
 
-Install with `plugin_manager` `install_bundle` from this directory. The Host half
-loads immediately; reload the Web page once so the Client half is fetched.
+Clone the repository:
+
+```bash
+git clone https://github.com/lin1526615/dsh-plugin-gui-approval.git
+```
+
+Then use `plugin_manager` `install_bundle` with the cloned directory. The Host
+half loads immediately; reload the Web page once so the Client half is fetched.
 Changes affect every Session in the profile.
 
 ## Files
