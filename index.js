@@ -91,6 +91,8 @@ export function apply(ctx) {
       'or "拒绝执行" to refuse. ' +
       'Use it when the human, not you, must act in a visible browser or application UI—for example, click a button, type into a field, submit a form, or approve a dialog. ' +
       'Describe the exact action and target. Do not perform the operation yourself. ' +
+      'If the overall task needs several UI steps, split it into multiple sequential calls: one concrete user action per call (for example, open a menu, then choose an item, then fill a field, then submit). ' +
+      'Do not bundle a multi-step workflow into one operation. Wait for each call\'s result before requesting the next step. ' +
       'After "完成操作", continue from the user\'s confirmation without repeating the action. ' +
       'After "操作失败", read the failure `reason` and adapt the instruction or diagnose the problem; do not repeat the same operation verbatim unless the user asks. ' +
       'After "拒绝执行", stop and do not retry the same operation unless the user explicitly asks again.',
@@ -100,7 +102,7 @@ export function apply(ctx) {
       properties: {
         operation: {
           type: 'string',
-          description: 'The exact GUI operation the user should perform, such as "点击页面右上角的 Save 按钮" or "在搜索框中输入 DSH".',
+          description: 'One exact GUI action the user should perform, such as "点击页面右上角的 Save 按钮" or "在搜索框中输入 DSH". For a multi-step task, make separate calls with one action each.',
         },
         target: {
           type: 'string',

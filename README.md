@@ -11,7 +11,9 @@ the operation itself.
 ## What it adds
 
 - The model-facing tool **`request_gui_operation`** with three arguments:
-  `operation` (required), `target`, and optional `details`.
+  `operation` (required), `target`, and optional `details`. The tool description
+  tells the AI to split a multi-step UI task into separate calls, one concrete
+  action per call.
 - A blocking request in the Web composer. This bundle renders its own card so
   the failure flow can offer a free-text reason; it no longer delegates to the
   shared approval card, because the `approval` intent only admits allow/reject.
@@ -36,6 +38,21 @@ decision; after completion the AI continues from the human's confirmation.
    returns `failed` with `reason`, so the AI can adjust or diagnose.
 7. Or the human clicks **拒绝执行** (or closes the card); the tool returns
    `rejected` and the AI must not perform or retry the action by itself.
+
+### Complex UI operations
+
+One call covers one concrete human action. For a multi-step workflow, the AI
+must make multiple sequential calls and wait for each result before requesting
+the next step. For example, instead of asking the human to "登录并打开设置":
+
+1. `request_gui_operation` — 在用户名输入框中输入 `alice`
+2. wait for `completed`
+3. `request_gui_operation` — 在密码输入框中输入密码并点击“登录”
+4. wait for `completed`
+5. `request_gui_operation` — 点击左侧的“设置”
+
+This keeps each card small, lets the human report a failure at the exact step
+that failed, and prevents a bundled instruction from hiding an unexpected action.
 
 ## Example call
 
