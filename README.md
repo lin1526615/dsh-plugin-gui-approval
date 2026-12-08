@@ -1,5 +1,7 @@
 # GUI operation request
 
+English | [中文](README.zh.md)
+
 A DSH Web bundle that lets the AI ask the human to perform one concrete GUI
 action. The human sees a card and either **完成操作** after doing it, reports
 **操作失败** (optionally typing the failure reason), or clicks **拒绝执行** to
@@ -91,6 +93,7 @@ Changes affect every Session in the profile.
 | `cordis.patch.yml` | Loader row for the bundle. |
 | `locale/en.json`, `locale/zh.json` | Plugin Manager title and description. |
 | `icon.svg` | Inventory artwork. |
+| `README.md`, `README.zh.md` | English and Chinese documentation. |
 
 ## Limits
 
