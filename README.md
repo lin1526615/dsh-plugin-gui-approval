@@ -58,6 +58,14 @@ the next step. For example, instead of asking the human to "登录并打开设�
 This keeps each card small, lets the human report a failure at the exact step
 that failed, and prevents a bundled instruction from hiding an unexpected action.
 
+### Failure-reason drafts
+
+While a request is waiting, the failure view and its text are saved in the
+browser's `localStorage` for that request. Switching to another Session or page
+and returning restores the failure view and the typed reason. Submitting the
+answer or closing the request clears the draft; drafts older than seven days are
+discarded.
+
 ## Example call
 
 ```json

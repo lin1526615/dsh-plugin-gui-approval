@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
       waiting: '等待操作结果',
       reasonLabel: '失败原因',
       reasonPlaceholder: '请简述失败原因，例如：按钮不可点击、找不到控件、页面报错……',
-      reasonHint: '原因会一并返回给 AI，便于它调整下一步操作。',
+      reasonHint: '原因会一并返回给 AI，便于它调整下一步操作；切换页面后草稿会保留。',
       submitFailure: '提交失败原因',
       cancelFailure: '取消',
     };
@@ -41,7 +41,7 @@ window.__ModuleLoader__.load({
       waiting: 'Waiting for the operation result',
       reasonLabel: 'Failure reason',
       reasonPlaceholder: 'Briefly describe the failure, such as a disabled button, a missing control, or an error page…',
-      reasonHint: 'The reason is returned to the AI so it can adjust the next step.',
+      reasonHint: 'The reason is returned to the AI so it can adjust the next step. Your draft survives navigation away from this page.',
       submitFailure: 'Send failure reason',
       cancelFailure: 'Cancel',
     };
@@ -83,6 +83,78 @@ window.__ModuleLoader__.load({
       document.head.appendChild(tag);
     }
 
+    const DRAFT_PREFIX = 'gui-approval:reason-draft:v1:';
+    const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+    /** Per-request draft key; pending.key is stable while this card is live. */
+    function draftKeyFor(pending) {
+      const sessionId = typeof pending.sessionId === 'string' && pending.sessionId.length > 0
+        ? pending.sessionId
+        : 'unknown';
+      return `${DRAFT_PREFIX}${sessionId}:${pending.key}`;
+    }
+
+    /** localStorage may be missing or blocked; a draft is optional. */
+    function draftStorage() {
+      try {
+        return typeof localStorage === 'undefined' ? undefined : localStorage;
+      } catch {
+        return undefined;
+      }
+    }
+
+    /** Restore a failure draft saved before the card unmounted. */
+    function readDraft(key) {
+      const storage = draftStorage();
+      if (storage === undefined) return undefined;
+      try {
+        const raw = storage.getItem(key);
+        if (raw === null) return undefined;
+        const parsed = JSON.parse(raw);
+        if (parsed === null || typeof parsed !== 'object') return undefined;
+        if (typeof parsed.savedAt === 'number' && Date.now() - parsed.savedAt > DRAFT_MAX_AGE_MS) {
+          storage.removeItem(key);
+          return undefined;
+        }
+        return {
+          phase: parsed.phase === 'failure' ? 'failure' : 'idle',
+          reason: typeof parsed.reason === 'string' ? parsed.reason : '',
+        };
+      } catch {
+        return undefined;
+      }
+    }
+
+    /** Persist the failure view and text; empty idle drafts are removed. */
+    function writeDraft(key, value) {
+      const storage = draftStorage();
+      if (storage === undefined) return;
+      try {
+        if (value.phase === 'idle' && value.reason.length === 0) {
+          storage.removeItem(key);
+          return;
+        }
+        storage.setItem(key, JSON.stringify({
+          phase: value.phase,
+          reason: value.reason,
+          savedAt: Date.now(),
+        }));
+      } catch {
+        // Storage can be full or unavailable; the card still works without it.
+      }
+    }
+
+    /** Drop a draft once its request is answered or closed. */
+    function clearDraft(key) {
+      const storage = draftStorage();
+      if (storage === undefined) return;
+      try {
+        storage.removeItem(key);
+      } catch {
+        // Ignore storage failures; there is nothing actionable here.
+      }
+    }
+
     /**
      * Select only the fixed question this bundle's tool emits. Other pending
      * questions, approvals, and plan reviews keep their own renderers.
@@ -100,11 +172,13 @@ window.__ModuleLoader__.load({
      * operation, that the attempt failed with an optional reason, or that they
      * refuse it. The reason is sent as the answer's free-text `custom` field.
      */
-    function GuiApproval(props) {
+    function GuiApprovalCard(props) {
       const { pending, item } = props.matched;
       const t = props.t;
-      const [phase, setPhase] = React.useState('idle');
-      const [reason, setReason] = React.useState('');
+      const draftKey = draftKeyFor(pending);
+      const storedDraft = React.useMemo(() => readDraft(draftKey), [draftKey]);
+      const [phase, setPhase] = React.useState(storedDraft?.phase ?? 'idle');
+      const [reason, setReason] = React.useState(storedDraft?.reason ?? '');
       const [answered, setAnswered] = React.useState(false);
       const waiting = React.useRef(false);
       const active = React.useRef(true);
@@ -114,6 +188,18 @@ window.__ModuleLoader__.load({
         active.current = true;
         return () => { active.current = false; };
       }, []);
+
+      React.useEffect(() => {
+        writeDraft(draftKey, { phase, reason });
+      }, [draftKey, phase, reason]);
+
+      React.useEffect(() => {
+        const checkClosed = () => {
+          if (pending.snapshot().closed) clearDraft(draftKey);
+        };
+        checkClosed();
+        return pending.subscribe(checkClosed);
+      }, [draftKey, pending]);
 
       React.useEffect(() => {
         if (phase === 'failure' && inputRef.current !== null) inputRef.current.focus();
@@ -128,7 +214,9 @@ window.__ModuleLoader__.load({
         if (waiting.current || !canAnswer()) return;
         waiting.current = true;
         setAnswered(true);
-        pending.answer({ answers: [{ id: item.id, ...answerItem }] }).catch(() => {
+        pending.answer({ answers: [{ id: item.id, ...answerItem }] }).then(() => {
+          clearDraft(draftKey);
+        }).catch(() => {
           if (!active.current || !canAnswer()) return;
           waiting.current = false;
           setAnswered(false);
@@ -224,6 +312,15 @@ window.__ModuleLoader__.load({
               button(t('approve'), 'primary', complete, false),
             ]),
       ]));
+    }
+
+    /**
+     * Remount the card when the pending request changes. The local draft state
+     * belongs to one request key; a session switch unmounts it and the mount
+     * reads the saved reason back from localStorage.
+     */
+    function GuiApproval(props) {
+      return h(GuiApprovalCard, { key: props.matched.pending.key, ...props });
     }
 
     return {
