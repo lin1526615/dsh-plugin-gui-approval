@@ -28,6 +28,9 @@ window.__ModuleLoader__.load({
       fail: '操作失败',
       reject: '拒绝执行',
       waiting: '等待操作结果',
+      operationLabel: '操作',
+      purposeLabel: '说明',
+      targetLabel: '目标',
       reasonLabel: '失败原因',
       reasonPlaceholder: '请简述失败原因，例如：按钮不可点击、找不到控件、页面报错……',
       reasonHint: '原因会一并返回给 AI，便于它调整下一步操作；切换页面后草稿会保留。',
@@ -39,6 +42,9 @@ window.__ModuleLoader__.load({
       fail: 'Report failure',
       reject: 'Reject',
       waiting: 'Waiting for the operation result',
+      operationLabel: 'Operation',
+      purposeLabel: 'Explanation',
+      targetLabel: 'Target',
       reasonLabel: 'Failure reason',
       reasonPlaceholder: 'Briefly describe the failure, such as a disabled button, a missing control, or an error page…',
       reasonHint: 'The reason is returned to the AI so it can adjust the next step. Your draft survives navigation away from this page.',
@@ -55,7 +61,9 @@ window.__ModuleLoader__.load({
 .ga-dot{flex:none;width:8px;height:8px;border-radius:50%;background:currentColor}
 .ga-body{min-height:0;display:flex;flex-direction:column;gap:6px;padding:12px 16px 0;overflow-y:auto;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}
 .ga-title{font-size:15px;font-weight:500;line-height:24px}
-.ga-desc{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
+.ga-target{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.ga-section{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.ga-copy{font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);white-space:pre-wrap;overflow-wrap:anywhere}
 .ga-failure{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .ga-label{font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary)}
 .ga-textarea{width:100%;min-height:64px;resize:vertical;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px}
@@ -168,6 +176,42 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Read the operation, explanation, and optional target. The Host sends
+     * structured fields and also a marked plain-text fallback for other UIs;
+     * parse that fallback when a transport strips the extra fields.
+     */
+    function sectionsOf(item) {
+      let operation = typeof item.operation === 'string' ? item.operation.trim() : '';
+      let purpose = typeof item.purpose === 'string' ? item.purpose.trim() : '';
+      let target = typeof item.target === 'string' ? item.target.trim() : '';
+
+      if (operation === '' || purpose === '' || target === '') {
+        const detail = typeof item.detail === 'string' ? item.detail : '';
+        const markers = { '【操作】': 'operation', '【说明】': 'purpose', '【目标】': 'target' };
+        const chunks = { operation: [], purpose: [], target: [] };
+        let current;
+        for (const line of detail.split(/\r?\n/)) {
+          const section = markers[line.trim()];
+          if (section !== undefined) {
+            current = section;
+            continue;
+          }
+          if (current !== undefined) chunks[current].push(line);
+        }
+        if (operation === '') operation = chunks.operation.join('\n').trim();
+        if (purpose === '') purpose = chunks.purpose.join('\n').trim();
+        if (target === '') target = chunks.target.join('\n').trim();
+        if (operation === '') operation = detail.trim();
+      }
+
+      return {
+        operation: operation === '' ? item.question : operation,
+        purpose,
+        target,
+      };
+    }
+
+    /**
      * Render the three-outcome card. The card reports the human finished the
      * operation, that the attempt failed with an optional reason, or that they
      * refuse it. The reason is sent as the answer's free-text `custom` field.
@@ -175,6 +219,7 @@ window.__ModuleLoader__.load({
     function GuiApprovalCard(props) {
       const { pending, item } = props.matched;
       const t = props.t;
+      const sections = React.useMemo(() => sectionsOf(item), [item]);
       const draftKey = draftKeyFor(pending);
       const storedDraft = React.useMemo(() => readDraft(draftKey), [draftKey]);
       const [phase, setPhase] = React.useState(storedDraft?.phase ?? 'idle');
@@ -284,7 +329,19 @@ window.__ModuleLoader__.load({
         ]),
         h('div', { className: 'ga-body', key: 'body' }, [
           h('div', { className: 'ga-title', key: 'title' }, item.question),
-          item.detail === undefined ? null : h('p', { className: 'ga-desc', key: 'desc' }, item.detail),
+          sections.target.length === 0 ? null : h(
+            'div',
+            { className: 'ga-target', key: 'target' },
+            `${t('targetLabel')}: ${sections.target}`,
+          ),
+          h('div', { className: 'ga-section', key: 'operation' }, [
+            h('div', { className: 'ga-label', key: 'label' }, t('operationLabel')),
+            h('div', { className: 'ga-copy', key: 'copy' }, sections.operation),
+          ]),
+          sections.purpose.length === 0 ? null : h('div', { className: 'ga-section', key: 'purpose' }, [
+            h('div', { className: 'ga-label', key: 'label' }, t('purposeLabel')),
+            h('div', { className: 'ga-copy', key: 'copy' }, sections.purpose),
+          ]),
           phase === 'failure' ? h('div', { className: 'ga-failure', key: 'failure' }, [
             h('label', { className: 'ga-label', htmlFor: 'ga-failure-reason', key: 'label' }, t('reasonLabel')),
             h('textarea', {

@@ -24,7 +24,7 @@ const FAIL_LABEL = '操作失败'
 const REJECT_LABEL = '拒绝执行'
 const MAX_OPERATION_CHARS = 2_000
 const MAX_TARGET_CHARS = 200
-const MAX_DETAIL_CHARS = 4_000
+const MAX_PURPOSE_CHARS = 1_000
 const MAX_REASON_CHARS = 2_000
 
 /** Normalize one optional string argument. */
@@ -40,13 +40,23 @@ function clamp(text, max) {
 /** Build the single fixed question for one requested operation. */
 function questionFor(args) {
   const operation = clamp(optionalText(args.operation), MAX_OPERATION_CHARS)
-  const target = clamp(optionalText(args.target) || 'GUI', MAX_TARGET_CHARS)
-  const details = clamp(optionalText(args.details), MAX_DETAIL_CHARS)
-  const fallbackDetail = [target, operation, details].filter((part) => part.length > 0).join('\n')
+  const target = clamp(optionalText(args.target), MAX_TARGET_CHARS)
+  const purpose = clamp(optionalText(args.purpose), MAX_PURPOSE_CHARS)
+  const sections = [
+    '【操作】',
+    operation,
+    '',
+    '【说明】',
+    purpose,
+  ]
+  if (target.length > 0) sections.push('', '【目标】', target)
   return {
     id: QUESTION_ID,
     question: '请完成这次 GUI 操作',
-    detail: fallbackDetail,
+    detail: sections.join('\n'),
+    operation,
+    purpose,
+    ...(target.length === 0 ? {} : { target }),
     options: [
       { label: COMPLETE_LABEL, description: '我已按上述要求完成操作' },
       { label: FAIL_LABEL, description: '我尝试了，但操作没有成功（可填写失败原因）' },
@@ -90,7 +100,8 @@ export function apply(ctx) {
       '"操作失败" to report that the attempt did not succeed (with an optional reason in `reason`), ' +
       'or "拒绝执行" to refuse. ' +
       'Use it when the human, not you, must act in a visible browser or application UI—for example, click a button, type into a field, submit a form, or approve a dialog. ' +
-      'Describe the exact action and target. Do not perform the operation yourself. ' +
+      'Describe the exact operation steps in `operation` and a one-sentence explanation of why the operation is needed in `purpose`; the card shows them as separate "操作" and "说明" sections. ' +
+      'Use `target` for the visible application, window, page, or widget. Do not perform the operation yourself. ' +
       'If the overall task needs several UI steps, split it into multiple sequential calls: one concrete user action per call (for example, open a menu, then choose an item, then fill a field, then submit). ' +
       'Do not bundle a multi-step workflow into one operation. Wait for each call\'s result before requesting the next step. ' +
       'After "完成操作", continue from the user\'s confirmation without repeating the action. ' +
@@ -102,18 +113,18 @@ export function apply(ctx) {
       properties: {
         operation: {
           type: 'string',
-          description: 'One exact GUI action the user should perform, such as "点击页面右上角的 Save 按钮" or "在搜索框中输入 DSH". For a multi-step task, make separate calls with one action each.',
+          description: 'The GUI steps the user should perform. Put only the steps here, with no purpose or background, such as "点击页面右上角的 Save 按钮" or "在搜索框中输入 DSH". For a multi-step task, make separate calls with one action each.',
+        },
+        purpose: {
+          type: 'string',
+          description: 'A short sentence explaining why this GUI operation is needed. Keep it brief; the card shows it separately in the explanation section.',
         },
         target: {
           type: 'string',
           description: 'The visible target: application, window, page, or widget name.',
         },
-        details: {
-          type: 'string',
-          description: 'Optional supporting detail that helps the user perform the operation, such as expected effect, constraints, or data involved.',
-        },
       },
-      required: ['operation'],
+      required: ['operation', 'purpose'],
     },
     output: {
       schema: {
@@ -151,8 +162,12 @@ export function apply(ctx) {
     async execute(args, exec) {
       const operation = clamp(optionalText(args.operation), MAX_OPERATION_CHARS)
       const target = clamp(optionalText(args.target) || 'GUI', MAX_TARGET_CHARS)
+      const purpose = clamp(optionalText(args.purpose), MAX_PURPOSE_CHARS)
       if (operation.length === 0) {
         throw new Error('request_gui_operation requires a non-empty operation')
+      }
+      if (purpose.length === 0) {
+        throw new Error('request_gui_operation requires a non-empty purpose')
       }
 
       const request = {

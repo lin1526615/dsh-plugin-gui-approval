@@ -1,6 +1,6 @@
 {
   "name": "@local/gui-approval",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "type": "module",
   "description": "Ask the user to perform a GUI operation, with a fixed card for reporting it complete, failed (with a reason), or rejected.",

@@ -15,7 +15,9 @@ the operation itself.
 ## What it adds
 
 - The model-facing tool **`request_gui_operation`** with three arguments:
-  `operation` (required), `target`, and optional `details`. The tool description
+  `operation` (required), `purpose` (required), and `target` (optional). The
+  `operation` argument holds only the steps the user should perform; `purpose`
+  is a short explanation of why the operation is needed. The tool description
   tells the AI to split a multi-step UI task into separate calls, one concrete
   action per call.
 - A blocking request in the Web composer. This bundle renders its own card so
@@ -31,7 +33,8 @@ decision; after completion the AI continues from the human's confirmation.
 ## Flow
 
 1. The AI needs a GUI action that the human should perform.
-2. It calls `request_gui_operation` with the exact operation and target.
+2. It calls `request_gui_operation` with the operation steps, the purpose of
+   the operation, and the target.
 3. The Host asks `ctx.userQuestions` with a plain, blocking question carrying
    three fixed answers: `完成操作`, `操作失败`, `拒绝执行`.
 4. The Web client elects its composer presentation and renders the card.
@@ -42,6 +45,14 @@ decision; after completion the AI continues from the human's confirmation.
    returns `failed` with `reason`, so the AI can adjust or diagnose.
 7. Or the human clicks **拒绝执行** (or closes the card); the tool returns
    `rejected` and the AI must not perform or retry the action by itself.
+
+### Card sections
+
+The card presents the request in separate sections:
+
+- **操作** — only the steps from `operation`, preserving line breaks.
+- **说明** — the short explanation from `purpose`.
+- **目标** — the optional `target`, shown as metadata when provided.
 
 ### Complex UI operations
 
@@ -71,8 +82,8 @@ discarded.
 ```json
 {
   "operation": "在搜索框中输入 DSH 并按下 Enter",
-  "target": "浏览器搜索页",
-  "details": "请使用当前打开的页面，不要新建标签页"
+  "purpose": "查找当前 DSH 版本的发布说明",
+  "target": "浏览器搜索页"
 }
 ```
 
