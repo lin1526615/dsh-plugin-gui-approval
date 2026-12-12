@@ -10,7 +10,7 @@
 
 ### 制作
 
-Zero_linofe(lin1526615) 使用 DSH 制作。
+由 [Zero_linofe](https://github.com/lin1526615) 使用 DSH vibe coding 制作。
 
 ## 插件提供什么
 

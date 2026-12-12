@@ -14,7 +14,7 @@ the operation itself.
 
 ### Credits
 
-Made by Zero_linofe (lin1526615) with DSH.
+Made by [Zero_linofe](https://github.com/lin1526615) with DSH vibe coding.
 
 ## What it adds
 
