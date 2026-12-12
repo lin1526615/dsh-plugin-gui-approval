@@ -12,6 +12,10 @@ refuse.
 This is a request for the **user** to operate the GUI. The AI does not perform
 the operation itself.
 
+### Credits
+
+Made by Zero_linofe (lin1526615) with DSH.
+
 ## What it adds
 
 - The model-facing tool **`request_gui_operation`** with three arguments:
@@ -121,6 +125,11 @@ Changes affect every Session in the profile.
 | `locale/en.json`, `locale/zh.json` | Plugin Manager title and description. |
 | `icon.svg` | Inventory artwork. |
 | `README.md`, `README.zh.md` | English and Chinese documentation. |
+| `LICENSE` | MIT license text. |
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 ## Limits
 

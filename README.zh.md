@@ -8,6 +8,10 @@
 
 这是请**用户**操作 GUI，AI 不会自己执行该操作。
 
+### 制作
+
+Zero_linofe(lin1526615) 使用 DSH 制作。
+
 ## 插件提供什么
 
 - 面向模型的工具 **`request_gui_operation`**，参数为 `operation`（必填）、`purpose`（必填）和 `target`（可选）。`operation` 只放用户需要执行的步骤，`purpose` 用一句话说明本次操作的目的。工具描述会提示 AI 将多步 UI 任务拆成多次顺序调用，每次只做一个具体动作。
@@ -92,6 +96,11 @@ git clone https://github.com/lin1526615/dsh-plugin-gui-approval.git
 | `locale/en.json`、`locale/zh.json` | Plugin Manager 标题和描述。 |
 | `icon.svg` | 插件清单图标。 |
 | `README.md`、`README.zh.md` | 英文/中文说明。 |
+| `LICENSE` | MIT 协议文本。 |
+
+## 许可证
+
+本项目使用 [MIT 协议](LICENSE)。
 
 ## 限制
 

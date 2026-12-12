@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Ask the user to perform a GUI operation, with a fixed card for reporting it complete, failed (with a reason), or rejected.",
+  "license": "MIT",
+  "author": "Zero_linofe (lin1526615)",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -17,6 +19,7 @@
     "cordis.patch.yml",
     "README.md",
     "README.zh.md",
+    "LICENSE",
     "locale/*.json",
     "icon.svg"
   ],
